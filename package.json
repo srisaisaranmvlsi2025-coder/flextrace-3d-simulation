@@ -1,0 +1,18 @@
+{
+  "name": "flextrace-3d-simulation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FlexTrace - Motion-Synchronized Intermittent Cable Fault Detection and Predictive Maintenance System 3D Engineering Prototype Simulation",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

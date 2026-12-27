@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlexTrace — 3D Engineering Prototype Simulation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">
+    <div id="canvas-container"></div>
+    <div id="labels-layer"></div>
+
+    <!-- Top Header Bar -->
+    <header id="top-bar" class="glass-panel">
+      <div class="brand">
+        <div class="brand-badge">FT</div>
+        <div>
+          <h1>FLEXTRACE <span class="tag-conceptual">PROTOTYPE SIM v0.1</span></h1>
+          <p class="subtitle">Motion-Synchronized Intermittent Cable Fault Detection &amp; Predictive Maintenance</p>
+        </div>
+      </div>
+
+      <div class="mode-switch">
+        <button id="btn-mode-interactive" class="mode-btn active" title="Manually operate the prototype, inject faults, and inspect components">
+          Interactive Engineering
+        </button>
+        <button id="btn-mode-presentation" class="mode-btn" title="Watch the guided ~2.5 min product demonstration">
+          ▶ Presentation Mode
+        </button>
+      </div>
+
+      <div class="top-status-pills">
+        <div class="pill" id="pill-health">
+          <span class="dot healthy"></span>
+          <span id="pill-health-text">LOOP HEALTHY</span>
+        </div>
+        <div class="pill mono" id="pill-angle">0.0° | IDLE</div>
+        <button id="btn-export-video" class="export-btn" title="Record & download Presentation Mode or current view as a .webm video">
+          ⬇ Export Video
+        </button>
+        <button id="btn-help-schematic" class="icon-btn" title="View Conceptual Circuit Schematic & Loopback Topology">
+          Schematic &amp; Assumptions
+        </button>
+      </div>
+    </header>
+
+    <!-- Left Sidebar: Interactive Controls (Hidden or minimized in Presentation Mode) -->
+    <aside id="control-panel" class="glass-panel">
+      <div class="panel-section">
+        <div class="section-title">PROTOTYPE OPERATION</div>
+        <div class="btn-row">
+          <button id="btn-start" class="btn-primary">▶ Start</button>
+          <button id="btn-pause" class="btn-secondary">❚❚ Pause</button>
+          <button id="btn-reset" class="btn-secondary">↺ Reset</button>
+        </div>
+        <div class="control-group">
+          <label for="slider-speed">Rotation Speed <span id="val-speed" class="mono">60 °/s</span></label>
+          <input id="slider-speed" type="range" min="15" max="180" step="5" value="60" />
+        </div>
+        <div class="control-group">
+          <label for="slider-range">Angular Sweep Range <span id="val-range" class="mono">±90°</span></label>
+          <input id="slider-range" type="range" min="30" max="120" step="5" value="90" />
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-title">FAULT INJECTION (SIMULATED)</div>
+        <div class="toggle-pair">
+          <button id="btn-cable-healthy" class="seg-btn active">Healthy Cable</button>
+          <button id="btn-cable-fault" class="seg-btn fault-accent">Intermittent Fault</button>
+        </div>
+        <div id="fault-config-box" class="disabled-group">
+          <div class="control-group">
+            <label for="slider-fault-angle">Fault Angle <span id="val-fault-angle" class="mono">+60°</span></label>
+            <input id="slider-fault-angle" type="range" min="-115" max="115" step="5" value="60" />
+          </div>
+          <div class="control-group">
+            <label for="select-fault-dir">Fault Direction</label>
+            <select id="select-fault-dir">
+              <option value="CW" selected>Clockwise (CW) Only</option>
+              <option value="CCW">Anticlockwise (CCW) Only</option>
+              <option value="BOTH">Bidirectional (CW &amp; CCW)</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="slider-fault-duration">Interruption Duration <span id="val-fault-dur" class="mono">4.2 ms</span></label>
+            <input id="slider-fault-duration" type="range" min="1.0" max="15.0" step="0.2" value="4.2" />
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-title">ENGINEERING VIEWS</div>
+        <div class="view-grid">
+          <button class="view-btn active" data-view="complete">Complete Assembly</button>
+          <button class="view-btn" data-view="pcb-exploded">Exploded PCB</button>
+          <button class="view-btn" data-view="pcb-top">PCB Top &amp; Zones</button>
+          <button class="view-btn" data-view="connections">Electrical Signals</button>
+          <button class="view-btn" data-view="mechanical">Mechanical Fixture</button>
+          <button class="view-btn" data-view="exploded-full">Full Exploded</button>
+        </div>
+        <div class="toggles-list">
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-cutaway-lid" checked />
+            <span>Transparent Enclosure Cutaway</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-cable-cutaway" />
+            <span>Cable Jacket Cutaway (Loopback Cores)</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-labels" checked />
+            <span>Component Callout Labels</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-signals" checked />
+            <span>Signal Flow Animation</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <button id="btn-open-dashboard" class="btn-accent-full">
+          Open Laptop Monitoring Dashboard
+        </button>
+      </div>
+    </aside>
+
+    <!-- Right Quick Telemetry & Component Inspector -->
+    <aside id="inspector-panel" class="glass-panel">
+      <div class="section-title">LIVE TELEMETRY SUMMARY</div>
+      <div class="mini-grid">
+        <div class="mini-stat">
+          <span class="k">Angle</span>
+          <span class="v mono" id="hud-angle">0.0°</span>
+        </div>
+        <div class="mini-stat">
+          <span class="k">Direction</span>
+          <span class="v mono" id="hud-dir">IDLE</span>
+        </div>
+        <div class="mini-stat">
+          <span class="k">Cycles</span>
+          <span class="v mono" id="hud-cycles">0</span>
+        </div>
+        <div class="mini-stat">
+          <span class="k">Faults</span>
+          <span class="v mono fault-text" id="hud-faults">0</span>
+        </div>
+        <div class="mini-stat">
+          <span class="k">Loop R</span>
+          <span class="v mono" id="hud-res">0.42 Ω</span>
+        </div>
+        <div class="mini-stat">
+          <span class="k">Comparator</span>
+          <span class="v mono" id="hud-comp">HIGH (OK)</span>
+        </div>
+      </div>
+
+      <div class="section-title" style="margin-top: 12px;">SIGNAL PATH LEGEND</div>
+      <div class="legend-list">
+        <div class="legend-item"><span class="swatch" style="background:#00e5ff"></span>Encoder → RA6E2 MCU (A/B/Z)</div>
+        <div class="legend-item"><span class="swatch" style="background:#00ff88"></span>Test Loop → Comparator → MCU</div>
+        <div class="legend-item"><span class="swatch" style="background:#b388ff"></span>ADC Conditioning → MCU</div>
+        <div class="legend-item"><span class="swatch" style="background:#ff9100"></span>MCU → Motor Driver → Motor</div>
+        <div class="legend-item"><span class="swatch" style="background:#448aff"></span>MCU → USB → Laptop</div>
+      </div>
+
+      <div class="section-title" style="margin-top: 12px;">COMPONENT INSPECTOR</div>
+      <div id="inspector-card" class="inspector-card">
+        <div class="insp-title" id="insp-title">Click any 3D component</div>
+        <div class="insp-sub" id="insp-sub">Hover or click parts on the PCB, mechanical fixture, or enclosure to inspect specifications and engineering assumptions.</div>
+      </div>
+    </aside>
+
+    <!-- Presentation Mode Bottom Cinematic Bar -->
+    <div id="presentation-bar" class="glass-panel hidden">
+      <div class="pres-narration">
+        <div class="pres-scene-badge" id="pres-scene-badge">SCENE 1 / 8 — INTRODUCTION</div>
+        <h2 id="pres-title">FlexTrace Prototype Overview</h2>
+        <p id="pres-text">Loading cinematic demonstration...</p>
+      </div>
+      <div class="pres-controls">
+        <div class="pres-buttons">
+          <button id="pres-prev" class="btn-secondary">◀ Prev</button>
+          <button id="pres-play-pause" class="btn-primary">❚❚ Pause</button>
+          <button id="pres-next" class="btn-secondary">Next ▶</button>
+          <button id="pres-replay" class="btn-secondary">↺ Replay</button>
+          <button id="pres-export-video" class="export-btn">⬇ Record &amp; Download Full Video (.webm)</button>
+        </div>
+        <div class="pres-timeline-wrap">
+          <div id="pres-scenes-pills" class="pres-scenes-pills"></div>
+          <div class="pres-progress-row">
+            <span id="pres-time-cur" class="mono">0:00</span>
+            <input id="pres-scrubber" type="range" min="0" max="152" step="0.1" value="0" />
+            <span id="pres-time-tot" class="mono">2:32</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full Industrial Laptop Dashboard Modal / Overlay -->
+    <div id="dashboard-modal" class="modal-overlay hidden">
+      <div class="dashboard-window">
+        <div class="dash-header">
+          <div class="dash-title-group">
+            <span class="dash-led"></span>
+            <div>
+              <h2>FLEXTRACE INDUSTRIAL DIAGNOSTICS CONSOLE <span class="mono">(USB TELEMETRY)</span></h2>
+              <p class="dash-note">Illustrative simulated telemetry &amp; simulated ML diagnostic output — not actual hardware bench measurements</p>
+            </div>
+          </div>
+          <div class="dash-header-actions">
+            <span class="dash-usb-pill">USB-FS CONNECTED • RA6E2 (CONCEPTUAL)</span>
+            <button id="btn-close-dashboard" class="btn-secondary">✕ Return to 3D View</button>
+          </div>
+        </div>
+
+        <div class="dash-body">
+          <!-- Top KPI Row -->
+          <div class="dash-kpi-row">
+            <div class="kpi-card">
+              <div class="kpi-label">CABLE HEALTH STATUS</div>
+              <div class="kpi-value" id="dash-health">HEALTHY</div>
+              <div class="kpi-sub" id="dash-health-sub">Continuous closed loop verified</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">TEST CHANNEL (PAIR A-B)</div>
+              <div class="kpi-value mono" id="dash-channel">CLOSED • 0.42 Ω</div>
+              <div class="kpi-sub">Loopback pair test (identifies faulty pair)</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">CURRENT ANGLE / DIR</div>
+              <div class="kpi-value mono" id="dash-angle">0.0° (IDLE)</div>
+              <div class="kpi-sub mono" id="dash-speed">Speed: 60 °/s</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">CYCLE COUNT</div>
+              <div class="kpi-value mono" id="dash-cycles">0</div>
+              <div class="kpi-sub" id="dash-range">Sweep: ±90°</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">DETECTED INTERRUPTIONS</div>
+              <div class="kpi-value mono fault-text" id="dash-faults">0</div>
+              <div class="kpi-sub mono" id="dash-rate">0.0 / 1,000 cycles</div>
+            </div>
+          </div>
+
+          <!-- Middle Charts Row -->
+          <div class="dash-charts-row">
+            <div class="dash-panel scope-panel">
+              <div class="dash-panel-hdr">
+                <span>REAL-TIME SYNCHRONIZED WAVEFORMS (DIAGNOSTIC LOOP • COMPARATOR • ADC RESISTANCE • ANGLE)</span>
+                <span class="mono" id="dash-comp-state">COMP: HIGH (OK)</span>
+              </div>
+              <canvas id="dash-scope-canvas" width="760" height="240"></canvas>
+            </div>
+
+            <div class="dash-panel polar-panel">
+              <div class="dash-panel-hdr">
+                <span>ANGULAR FAULT CLUSTERING (CW vs CCW)</span>
+                <span class="mono">BINNED BY 5°</span>
+              </div>
+              <canvas id="dash-angle-canvas" width="380" height="240"></canvas>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Event History + Simulated ML Predictive Maintenance -->
+          <div class="dash-bottom-row">
+            <div class="dash-panel history-panel">
+              <div class="dash-panel-hdr">
+                <span>MOTION-SYNCHRONIZED FAULT EVENT LOG</span>
+                <button id="dash-clear-log" class="btn-tiny">Clear Log</button>
+              </div>
+              <div class="table-scroll">
+                <table class="fault-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Timestamp</th>
+                      <th>Cycle</th>
+                      <th>Angle</th>
+                      <th>Direction</th>
+                      <th>Duration</th>
+                      <th>Peak R</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dash-fault-tbody">
+                    <tr><td colspan="7" class="empty-row">No intermittent interruptions captured yet. Enable "Intermittent Fault" or run test cycles.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="dash-panel ml-panel">
+              <div class="dash-panel-hdr">
+                <span>PREDICTIVE MAINTENANCE MODULE</span>
+                <span class="sim-badge">SIMULATED ML OUTPUT</span>
+              </div>
+              <div class="ml-content">
+                <div class="ml-status-row">
+                  <div>
+                    <div class="ml-label">CLASSIFICATION</div>
+                    <div class="ml-class" id="ml-classification">Nominal Baseline (No Flex-Fatigue Signature)</div>
+                  </div>
+                  <div class="ml-conf-box">
+                    <div class="ml-label">CONFIDENCE</div>
+                    <div class="ml-conf mono" id="ml-confidence">98.4%</div>
+                  </div>
+                </div>
+                <div class="ml-metrics">
+                  <div class="ml-metric"><span>Faults / 1,000 Cycles</span><strong class="mono" id="ml-rate">0.0</strong></div>
+                  <div class="ml-metric"><span>Dominant Fault Angle</span><strong class="mono" id="ml-dom-angle">—</strong></div>
+                  <div class="ml-metric"><span>Angular Std Dev (σ)</span><strong class="mono" id="ml-std">—</strong></div>
+                  <div class="ml-metric"><span>Mean Duration</span><strong class="mono" id="ml-mean-dur">—</strong></div>
+                  <div class="ml-metric"><span>Resistance Drift</span><strong class="mono" id="ml-drift">+0.000 Ω/cyc</strong></div>
+                  <div class="ml-metric"><span>Est. Service Action</span><strong id="ml-action">Continue Monitoring</strong></div>
+                </div>
+                <div class="ml-disclaimer">
+                  Note: Classification and failure trend indicators are <strong>illustrative simulated outputs</strong> derived from synthetic test-loop events, distinct from validated experimental hardware datasets.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Conceptual Circuit Schematic & Engineering Assumptions Modal -->
+    <div id="schematic-modal" class="modal-overlay hidden">
+      <div class="schematic-window">
+        <div class="dash-header">
+          <div class="dash-title-group">
+            <div>
+              <h2>CONCEPTUAL CIRCUIT SCHEMATIC, LOOPBACK TOPOLOGY &amp; ASSUMPTIONS</h2>
+              <p class="dash-note">CONCEPTUAL PCB REV 0.1 — Pin assignments, exact resistor values, and component part numbers are unverified engineering assumptions pending final RA6E2 hardware design.</p>
+            </div>
+          </div>
+          <button id="btn-close-schematic" class="btn-secondary">✕ Close</button>
+        </div>
+        <div class="schematic-body">
+          <div class="svg-container" id="schematic-svg-container"></div>
+          <div class="assumptions-box">
+            <h3>Key Engineering Assumptions &amp; Physical Topology Notes</h3>
+            <ul>
+              <li><strong>Loopback Pair Topology:</strong> Two cores of the multi-core cable under test connect to the stationary sensing circuit at the fixed clamp, and are joined by a <em>rotating-end loopback jumper</em> at the rotating clamp. This continuity loop identifies a <strong>faulty conductor pair</strong>, not which individual core within the pair has fractured.</li>
+              <li><strong>Electrical Isolation from Motor:</strong> The low-voltage diagnostic current (~few mA at 3.3V, illustrative) circulates <em>strictly</em> through the cable test loop and sensing front-end. The motor power rail (assumed 24V DC) and motor driver are physically and electrically separated on the PCB from the diagnostic analog/comparator zone and never carry diagnostic current.</li>
+              <li><strong>Conceptual RA6E2 Mapping:</strong> Renesas RA6E2 (Arm Cortex-M33) is represented conceptually in an LQFP-64 footprint with quadrature GPT/timer input for the incremental encoder, IRQ/timer capture for the comparator output, 12-bit ADC channel for loop voltage/resistance trend, PWM/GPIO for motor control, and USB FS communication to the host laptop.</li>
+              <li><strong>Mechanical Dimensions (Prototype Scale):</strong> Aluminium baseplate 280 × 160 × 8 mm; custom PCB 140 × 95 × 1.6 mm FR4; portable enclosure ~180 × 125 × 58 mm; flexible industrial cable test span ~180 mm between clamps.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
